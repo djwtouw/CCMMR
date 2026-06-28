@@ -5,3 +5,5 @@ README.md
 ^\.idea$
 ^inst/doc/repo_plots$
 ^summary\.md$
+^\.positai$
+^\.claude$
