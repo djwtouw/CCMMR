@@ -1,8 +1,8 @@
 Package: CCMMR
 Type: Package
 Title: Minimization of the Convex Clustering Loss Function
-Version: 0.2.1
-Date: 2024-11-7
+Version: 0.2.2
+Date: 2026-06-28
 Authors@R: c(person(given = "Daniel", 
                     family = "Touw", 
                     role = c("aut", "cre"),
@@ -27,8 +27,11 @@ Imports:
     RANN (>= 2.6.1),
     Rcpp (>= 1.0.7),
     methods (>= 4.1.0),
-    graphics (>= 4.1.0),
+    graphics (>= 4.1.0)
 LinkingTo: Rcpp, RcppEigen
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
 NeedsCompilation: yes
 Depends: 
     R (>= 4.1),
