@@ -92,11 +92,15 @@ sparse_weights <- function(X, k, phi, connected = TRUE, scale = TRUE,
             # Matrix to keep track of the shortest distance between the clusters
             D_between = matrix(0, nrow = n_clusters, ncol = n_clusters)
 
+            # Indices of the members of each cluster
+            members = split(seq_len(nrow(X)), factor(id, levels = 1:n_clusters))
+
             for (a in 2:nrow(D_between)) {
                 for (b in 1:(a - 1)) {
                     # Find out which member of cluster a is closest to each of
                     # the members of cluster b
-                    nn_between = RANN::nn2(X[id == a, ], X[id == b, ], 1)
+                    nn_between = RANN::nn2(X[members[[a]], , drop = FALSE],
+                                           X[members[[b]], , drop = FALSE], 1)
 
                     # Get the indices of the objects with respect to their
                     # cluster
@@ -108,8 +112,8 @@ sparse_weights <- function(X, k, phi, connected = TRUE, scale = TRUE,
                     D_between[b, a] = nn_between$nn.dists[b_idx]
 
                     # Get the original indices of the objects
-                    a_idx = c(1:nrow(X))[id == a][a_idx] - 1
-                    b_idx = c(1:nrow(X))[id == b][b_idx] - 1
+                    a_idx = members[[a]][a_idx] - 1
+                    b_idx = members[[b]][b_idx] - 1
 
                     # Store the objects
                     idx = (a - 1) * (a - 2) / 2 + b

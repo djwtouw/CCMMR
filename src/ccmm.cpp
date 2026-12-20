@@ -6,6 +6,7 @@
 #include <list>
 #include <utility>
 #include <limits>
+#include <cmath>
 
 //[[Rcpp::depends(RcppEigen)]]
 
@@ -53,6 +54,7 @@ struct CCMMConstants {
     Eigen::MatrixXd X;
     double eps_conv;
     double eps_fusions;
+    double dist_floor;
     double kappa_eps = 0.5;
     double kappa_pen = 1.0;
     double sq_norm_X;
@@ -69,6 +71,21 @@ struct CCMMConstants {
     {
         // Precompute ||X||^2 once for the fit term of the loss function
         sq_norm_X = X.squaredNorm();
+
+        // Floor that guards the 1 / ||m_k - m_l|| coefficients of C_0 against a
+        // division by zero.
+        dist_floor = 1e-6 * eps_fusions;
+
+        // Failsafe 1, in case eps_fusions is zero.
+        if (!(dist_floor > 0)) {
+            double rms = std::sqrt(sq_norm_X / std::max(1, int(X.cols())));
+            dist_floor = 1e-12 * rms;
+        }
+
+        // Failsafe 2, in case failsafe 1 did not produce a positive floor.
+        if (!(dist_floor > 0)) {
+            dist_floor = std::numeric_limits<double>::min();
+        }
 
         // Scaling constants for the loss function
         if (scale) {
@@ -199,9 +216,13 @@ struct CCMMVariables {
     }
 
 
-    void update(double kappa_eps, double kappa_pen, double lambda, int burn_in,
-                int iter)
+    void update(const CCMMConstants& constants, double lambda, int iter)
     {
+        const double kappa_eps = constants.kappa_eps;
+        const double kappa_pen = constants.kappa_pen;
+        const double dist_floor = constants.dist_floor;
+        const int burn_in = constants.burn_in;
+
         // Due to Eigen following colmajor conventions, this function computes
         // the transpose of the update that is shown in the paper.
         // Number of variables (p) and current number of clusters (c)
@@ -232,7 +253,7 @@ struct CCMMVariables {
 
                     // Compute gamma * UWU_ij / ||m_i - m_j||
                     double temp1 = D_it.value();
-                    temp1 = gamma * w_ij / std::max(temp1, 1e-6);
+                    temp1 = gamma * w_ij / std::max(temp1, dist_floor);
 
                     for (int row = 0; row < p; row++) {
                         double temp2 = temp1 * (M(row, i) + M(row, j));
@@ -497,6 +518,13 @@ struct CCMMVariables {
     {
         // Preliminaries
         int iter = 0;
+
+        // Fuse clusters that already lie within eps_fusions of each other before
+        // the first update.
+        if (lambda > 0) {
+            while (fuse(constants.eps_fusions, lambda)) {}
+        }
+
         double loss_1 = loss_fusions(constants, lambda);
         double loss_0 = (2 + constants.eps_conv) * loss_1;
 
@@ -522,8 +550,7 @@ struct CCMMVariables {
                               constants.eps_conv, constants.use_target) &&
                                   (iter < constants.max_iter) && lambda > 0) {
             // Compute update for M
-            update(constants.kappa_eps, constants.kappa_pen, lambda,
-                   constants.burn_in, iter);
+            update(constants, lambda, iter);
 
             // Boolean to store whether fusions occurred
             bool clusters_fused = false;
